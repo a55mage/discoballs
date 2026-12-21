@@ -1,5 +1,6 @@
 import { type ReactNode } from "react";
 import { togglePlayPause } from "./actions/playback";
+import { useAppUpdates } from "./hooks/useAppUpdates";
 import { useAutoEqualizer } from "./hooks/useAutoEqualizer";
 import { useLibrarySession } from "./hooks/useLibrarySession";
 import { useMediaControls } from "./hooks/useMediaControls";
@@ -25,6 +26,7 @@ export function App() {
   useAutoEqualizer();
   useTagDraftSync();
   useLibrarySession();
+  useAppUpdates();
 
   const activeScreen = useUiStore((state) => state.activeScreen);
   const hasTracks = useLibraryStore((state) => state.tracks.length > 0);

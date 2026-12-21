@@ -3,6 +3,7 @@ import type {
   AlbumQuery,
   AlbumRelease,
   AlbumSummary,
+  AppUpdate,
   Beatmap,
   MediaControlEvent,
   NavidromeConnectionInput,
@@ -17,6 +18,7 @@ import type {
   Track,
   TrackTechnicalInfo,
   TrackUpdate,
+  UpdateProgress,
 } from "../types";
 
 /** Offline placeholder artwork: a gradient with a sun, as an SVG data URI. */
@@ -149,6 +151,7 @@ function getMockToneUrl(): string {
 }
 
 const scanProgressHandlers = new Set<(progress: ScanProgress) => void>();
+const updateProgressHandlers = new Set<(progress: UpdateProgress) => void>();
 
 export const mockAdapter: MusicAdapter = {
   async scanFolder(path: string): Promise<ScanResult> {
@@ -377,6 +380,29 @@ export const mockAdapter: MusicAdapter = {
   },
 
   async updateNowPlaying(_info: NowPlayingInfo | null): Promise<void> {},
+
+  async checkForUpdate(): Promise<AppUpdate | null> {
+    await wait(600);
+    return {
+      version: "9.9.9",
+      notes: "A sample update, to try this window in the browser.\n\n## Library\n- Faster scans of network drives.\n- Album covers load sooner.\n\n## Playback\n- Large files play from the first click.",
+      canInstall: true,
+    };
+  },
+
+  async installUpdate(): Promise<void> {
+    const total = 8_400_000;
+    for (let step = 0; step <= 20; step += 1) {
+      updateProgressHandlers.forEach((handler) => handler({ downloaded: (total / 20) * step, total }));
+      await wait(100);
+    }
+    throw new Error("Updates can only be installed in the desktop app.");
+  },
+
+  onUpdateProgress(handler: (progress: UpdateProgress) => void): () => void {
+    updateProgressHandlers.add(handler);
+    return () => updateProgressHandlers.delete(handler);
+  },
 
   async analyzeBeatmap(track: Track, force = false): Promise<Beatmap> {
     await wait(force ? 900 : 500);

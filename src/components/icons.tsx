@@ -190,6 +190,14 @@ export const IconArrowDown = (props: SVGProps<SVGSVGElement>) => (
   </IconBase>
 );
 
+export const IconDownload = (props: SVGProps<SVGSVGElement>) => (
+  <IconBase {...props}>
+    <path d="M12 4v11" />
+    <polyline points="7 10 12 15 17 10" />
+    <path d="M5 20h14" />
+  </IconBase>
+);
+
 export const IconPlay = (props: SVGProps<SVGSVGElement>) => (
   <IconBase {...props}>
     <polygon points="8 6 18 12 8 18" fill="currentColor" stroke="none" />

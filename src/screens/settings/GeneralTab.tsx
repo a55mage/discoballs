@@ -1,9 +1,11 @@
 import { IconGlobe, IconHeart, IconUser } from "../../components/icons";
+import { checkForUpdates } from "../../actions/updates";
 import { useSettingsStore } from "../../store/settingsStore";
+import { useUpdateStore } from "../../store/updateStore";
 import type { StartupScreen } from "../../types";
 import { openExternalLink } from "../../utils/external";
 import { APP_VERSION } from "../../version";
-import { Button, SettingRow, Select } from "../../ui";
+import { Button, SettingRow, Select, Switch } from "../../ui";
 
 const STARTUP_OPTIONS: Array<{ value: StartupScreen; label: string }> = [
   { value: "library", label: "Library" },
@@ -13,7 +15,13 @@ const STARTUP_OPTIONS: Array<{ value: StartupScreen; label: string }> = [
 ];
 
 export function GeneralTab() {
-  const { startupScreen, setStartupScreen } = useSettingsStore();
+  const { startupScreen, setStartupScreen, autoCheckUpdates, setAutoCheckUpdates } = useSettingsStore();
+  const { status, update, error, setDialogOpen } = useUpdateStore();
+  const updateText = update
+    ? `Version ${update.version} is available.`
+    : status === "current"
+      ? "You have the latest version."
+      : error || `You have version ${APP_VERSION}.`;
   return (
     <>
       <h2 className="set__heading db-text-display">General</h2>
@@ -26,6 +34,20 @@ export function GeneralTab() {
           </Select>
         </SettingRow>
         <SettingRow title="Language" description="The interface is available in English for now." />
+      </div>
+
+      <h3 className="set__subheading">Updates</h3>
+      <div className="set__group">
+        <SettingRow title="Check for updates automatically" description="Looks for a new version when the app opens. Nothing is installed until you say so.">
+          <Switch label="Check for updates automatically" checked={autoCheckUpdates} onChange={setAutoCheckUpdates} />
+        </SettingRow>
+        <SettingRow title="App version" description={<span role="status">{updateText}</span>}>
+          {update ? (
+            <Button variant="primary" onClick={() => setDialogOpen(true)}>See the update</Button>
+          ) : (
+            <Button disabled={status === "checking"} onClick={() => void checkForUpdates()}>{status === "checking" ? "Checking…" : "Check now"}</Button>
+          )}
+        </SettingRow>
       </div>
 
       <h3 className="set__subheading">About</h3>

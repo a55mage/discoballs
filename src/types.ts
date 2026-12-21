@@ -178,3 +178,15 @@ export type Beatmap = {
   analysisMs: number;
   cached: boolean;
 };
+
+/** A newer version of the app, ready to be installed. */
+export type AppUpdate = {
+  version: string;
+  /** Release notes in simple Markdown (headings, lists, paragraphs). */
+  notes: string;
+  /** False when the app runs from a place that cannot be written, such as its disk image. */
+  canInstall: boolean;
+};
+
+/** Bytes of the update downloaded so far; `total` is unknown when the server does not say. */
+export type UpdateProgress = { downloaded: number; total: number | null };

@@ -2,6 +2,7 @@ import type {
   AlbumQuery,
   AlbumRelease,
   AlbumSummary,
+  AppUpdate,
   Beatmap,
   MediaControlEvent,
   NavidromeConnectionInput,
@@ -16,6 +17,7 @@ import type {
   Track,
   TrackTechnicalInfo,
   TrackUpdate,
+  UpdateProgress,
 } from "../types";
 
 export interface MusicAdapter {
@@ -51,4 +53,10 @@ export interface MusicAdapter {
   onMediaControl(handler: (event: MediaControlEvent) => void): () => void;
   /** Shows the current track in the system's Now Playing (macOS); `null` clears it. */
   updateNowPlaying(info: NowPlayingInfo | null): Promise<void>;
+  /** The newer version of the app, or `null` when this one is the latest. */
+  checkForUpdate(): Promise<AppUpdate | null>;
+  /** Installs the update found by the last check and restarts the app; only returns by failing. */
+  installUpdate(): Promise<void>;
+  /** Calls `handler` while an update is downloaded; returns the unsubscribe function. */
+  onUpdateProgress(handler: (progress: UpdateProgress) => void): () => void;
 }

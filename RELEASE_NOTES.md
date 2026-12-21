@@ -11,6 +11,9 @@ DiscoBalls 2.0.1 fixes libraries on network drives and the way tags are saved. I
 - The hidden companion files that macOS leaves on network drives (`._name.mp3`) no longer appear as tracks.
 - Tracks with damaged or unusual headers show their tags and cover again; files that really cannot be opened now say why.
 
+## Updates
+- From this version on, DiscoBalls updates itself: it tells you when a new version is out, shows what changed, and one click downloads it, installs it and restarts the app. You can also check by hand, or turn the automatic check off, in Settings → General. This version still has to be downloaded by hand.
+
 ## Playback
 - Large files, such as long or high-resolution FLAC, now play.
 - Playback errors can be read in full in the player bar.

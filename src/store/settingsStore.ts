@@ -36,6 +36,7 @@ const KEYS = {
   sidebarCollapsed: "musicmanager-sidebar-collapsed",
   listScale: "musicmanager-library-list-scale",
   gridCardSize: "musicmanager-library-grid-card-size",
+  autoCheckUpdates: "musicmanager-auto-check-updates",
 } as const;
 
 /** Zoom limits of the library: rows in percent of the default size, covers in pixels. */
@@ -158,6 +159,8 @@ export type SettingsState = {
   listScale: number;
   /** Smallest width of a library grid card, in pixels. */
   gridCardSize: number;
+  /** Looks for a new version at launch and every few hours. */
+  autoCheckUpdates: boolean;
 
   setColorMode: (mode: ColorMode) => void;
   setStartupScreen: (screen: StartupScreen) => void;
@@ -185,6 +188,7 @@ export type SettingsState = {
   setSidebarCollapsed: (value: boolean) => void;
   setListScale: (value: number) => void;
   setGridCardSize: (value: number) => void;
+  setAutoCheckUpdates: (value: boolean) => void;
 };
 
 export const DEFAULT_BACKGROUND_INTENSITY = 70;
@@ -220,6 +224,7 @@ function loadInitialState(): Pick<
   | "sidebarCollapsed"
   | "listScale"
   | "gridCardSize"
+  | "autoCheckUpdates"
 > {
   const savedColorMode = readString(KEYS.colorMode);
   // Versions before 2.1 opened on the Tag Editor and saved that default for everybody: start once on the
@@ -265,6 +270,7 @@ function loadInitialState(): Pick<
     sidebarCollapsed: readString(KEYS.sidebarCollapsed) === "true",
     listScale: readBounded(readString(KEYS.listScale) ?? (readString(KEYS.listDensity) === "compact" ? String(LIST_SCALE.min) : null), LIST_SCALE),
     gridCardSize: readBounded(readString(KEYS.gridCardSize), GRID_CARD_SIZE),
+    autoCheckUpdates: readString(KEYS.autoCheckUpdates) !== "false",
   };
 }
 
@@ -350,6 +356,7 @@ export const useSettingsStore = create<SettingsState>()((set) => ({
   setSidebarCollapsed: (sidebarCollapsed) => set({ sidebarCollapsed }),
   setListScale: (value) => set({ listScale: readBounded(String(value), LIST_SCALE) }),
   setGridCardSize: (value) => set({ gridCardSize: readBounded(String(value), GRID_CARD_SIZE) }),
+  setAutoCheckUpdates: (autoCheckUpdates) => set({ autoCheckUpdates }),
 }));
 
 function persistAll(state: SettingsState): void {
@@ -374,6 +381,7 @@ function persistAll(state: SettingsState): void {
   writeString(KEYS.sidebarCollapsed, String(state.sidebarCollapsed));
   writeString(KEYS.listScale, String(state.listScale));
   writeString(KEYS.gridCardSize, String(state.gridCardSize));
+  writeString(KEYS.autoCheckUpdates, String(state.autoCheckUpdates));
 }
 
 // Persist the initial snapshot (it may include the rotated accent), then every change.
@@ -403,4 +411,5 @@ useSettingsStore.subscribe((state, previous) => {
   if (state.sidebarCollapsed !== previous.sidebarCollapsed) writeString(KEYS.sidebarCollapsed, String(state.sidebarCollapsed));
   if (state.listScale !== previous.listScale) writeString(KEYS.listScale, String(state.listScale));
   if (state.gridCardSize !== previous.gridCardSize) writeString(KEYS.gridCardSize, String(state.gridCardSize));
+  if (state.autoCheckUpdates !== previous.autoCheckUpdates) writeString(KEYS.autoCheckUpdates, String(state.autoCheckUpdates));
 });

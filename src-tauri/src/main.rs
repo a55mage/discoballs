@@ -10,6 +10,7 @@ use serde_json::Value;
 mod beatmap;
 mod media_controls;
 mod tag_read;
+mod updates;
 
 use std::collections::HashSet;
 use std::fs;
@@ -498,6 +499,7 @@ async fn navidrome_scan_library(input: NavidromeConnectInput) -> Result<ScanResu
 
 #[tauri::command(async)]
 fn save_track(input: SaveTrackInput) -> Result<SaveTrackOutput, String> {
+    let _writing = updates::writing_music();
     let original_path = PathBuf::from(&input.path);
     if !original_path.exists() {
         return Err(format!("File not found: {}", input.path));
@@ -513,6 +515,7 @@ fn save_track(input: SaveTrackInput) -> Result<SaveTrackOutput, String> {
 
 #[tauri::command(async)]
 fn rename_track(input: SaveTrackInput) -> Result<SaveTrackOutput, String> {
+    let _writing = updates::writing_music();
     let original_path = PathBuf::from(&input.path);
     if !original_path.exists() {
         return Err(format!("File not found: {}", input.path));
@@ -539,6 +542,7 @@ fn validate_file_name(name: &str) -> Result<(), String> {
 /// Renames a file inside its own folder (used to restore a name after an undo).
 #[tauri::command(async)]
 fn rename_file(path: String, file_name: String) -> Result<SaveTrackOutput, String> {
+    let _writing = updates::writing_music();
     let original = PathBuf::from(&path);
     if !original.exists() {
         return Err(format!("File not found: {path}"));
@@ -1894,6 +1898,8 @@ async fn search_itunes(client: &Client, query: &OnlineQuery) -> Result<Vec<Onlin
 
 fn main() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .manage(updates::PendingUpdate::default())
         .setup(|app| {
             if let Some(window) = app.get_webview_window("main") {
                 let _ = window.set_title("DiscoBalls");
@@ -1919,6 +1925,8 @@ fn main() {
             analyze_track_beatmap,
             analyze_navidrome_beatmap,
             media_controls::update_now_playing,
+            updates::check_for_update,
+            updates::install_update,
             open_external_url,
             open_track_in_file_manager
         ])

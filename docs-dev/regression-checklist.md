@@ -26,6 +26,11 @@ Automated: `npm test`, `npx tsc --noEmit`, `cargo test` in `src-tauri/`.
 ## Start
 - [ ] The app opens on the Library (after updating, once, even if the Tag Editor was saved); Settings → Start on still works
 
+## Updates
+- [ ] Settings → General: "Check now" answers in every case (new version, latest version, no connection); the automatic check can be turned off (web, with a sample update)
+- [ ] With a newer release online: a message and the "Update to …" button in the sidebar appear shortly after launch; the window shows the notes, the download and restarts into the new version; settings, playlists and favorites are still there
+- [ ] Opened from the disk image, the window asks to move the app to Applications instead
+
 ## Library
 - [ ] `._Name.flac` files (macOS side files on network drives) are not listed
 - [ ] A file with truncated extra ID3 tags, or with the wrong extension, shows its tags and cover and plays; saving keeps the cover

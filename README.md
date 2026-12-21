@@ -32,6 +32,7 @@ DiscoBalls helps you manage local audio libraries (MP3/FLAC and other supported 
   - Media keys and system controls (macOS Now Playing, Windows media flyout)
   - Queue, playlists with drag-and-drop, Equalizer Studio, Auto EQ by genre, ReplayGain volume normalization
   - Navidrome (Subsonic) servers
+- Updates: finds new versions on GitHub, then downloads, verifies, installs them and restarts
 - Interface:
   - One frosted frame (sidebar, header, player bar) around the content, light and dark themes, a sidebar that collapses to icons
   - Dynamic background tinted by the current cover (optional), accent palette, command palette (Cmd/Ctrl+K)
@@ -69,16 +70,23 @@ npm run tauri:build
    - `src-tauri/tauri.conf.json`
    - any user-visible version string in the UI (the app reads it from `package.json`)
 2. Write the release text in `RELEASE_NOTES.md`, then push changes to `main`.
-3. Create and push a tag in `vX.Y.Z` format (example: `v2.0.0`):
+3. Check that the two signing secrets are set (see "Update signing key"; only needed once).
+4. Create and push a tag in `vX.Y.Z` format (example: `v2.0.0`):
 ```bash
 git tag v2.0.0
 git push origin v2.0.0
 ```
-4. GitHub Action `.github/workflows/tauri-build.yml` will:
-   - build bundles for macOS, Windows, Linux
+5. GitHub Action `.github/workflows/tauri-build.yml` will:
+   - build and sign bundles for macOS, Windows, Linux
    - verify tag matches app version
-   - upload artifacts and attach bundles to the GitHub Release
-5. On the `gh-pages` branch, update the version badge and download links in `index.html`, then push it.
+   - when all three are ready, publish one GitHub Release with the bundles and `latest.json`, the file installed apps read to find updates
+6. On the `gh-pages` branch, update the version badge and download links in `index.html`, then push it.
+
+### Update signing key
+Installed apps only accept updates signed with the private key that matches `plugins.updater.pubkey` in `src-tauri/tauri.conf.json`.
+- Created once with `npx tauri signer generate -w ~/.tauri/discoballs.key`.
+- The repository secrets `TAURI_SIGNING_PRIVATE_KEY` (content of the key file) and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` give it to the build. Never commit it.
+- Keep a backup of the key and its password: without them, installed apps can no longer be updated and everyone has to download the app again.
 
 ## Open Source
 DiscoBalls is open-source. Contributions, issue reports, and feature suggestions are welcome.

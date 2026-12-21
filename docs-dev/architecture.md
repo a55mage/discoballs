@@ -29,6 +29,7 @@ src/
 | `tagEditorStore` | draft track, online search state | no |
 | `playerStore` | playback track, queue, history, clock, volume, audio status | shuffle, repeat |
 | `uiStore` | active screen, modals | no |
+| `updateStore` | app update found, download progress | no |
 
 Every store exposes React-like setters (`setX(value | updater)`) and keeps the localStorage keys of
 the previous versions, so existing user data keeps working. Rules of thumb:
@@ -45,6 +46,7 @@ the previous versions, so existing user data keeps working. Rules of thumb:
 - `actions/tagEditor.ts`: draft edits, save, save & rename, apply online results, cover handling.
 - `actions/onlineSearch.ts`: cancellable online search.
 - `actions/navidrome.ts`: connect, bookmarks.
+- `actions/updates.ts`: look for a new version of the app, install it.
 
 ## Hooks
 
@@ -54,6 +56,10 @@ the previous versions, so existing user data keeps working. Rules of thumb:
   `HardwareMediaKeyHandling` flag in `tauri.conf.json`), Linux and browsers; on macOS `src-tauri/src/media_controls.rs`
   registers `MPRemoteCommandCenter` and fills Now Playing, because WebKit does not take the keys for audio routed
   through Web Audio. Both lead to `actions/mediaControls.ts`, which drops a command repeated within 300 ms.
+- `useAppUpdates`: looks for a new version shortly after launch and every six hours (not in dev builds).
+  `src-tauri/src/updates.rs` reads `latest.json` from the latest GitHub release (written by
+  `scripts/update-manifest.mjs`), checks the signature, installs and restarts. Commands that write music files
+  hold `updates::writing_music()`, so the restart waits for them.
 - `useAutoEqualizer`, `useLyrics`, `useTrackTechnicalInfo`, `usePlaybackQueueView`, `useTagDraftSync`,
   `useDashboardDrag`, `useLibraryView`.
 

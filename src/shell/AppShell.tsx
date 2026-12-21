@@ -18,6 +18,7 @@ import { Toast } from "./Toast";
 import { PlayerBar } from "./PlayerBar";
 import { ScanBar } from "./ScanLoader";
 import { Sidebar } from "./Sidebar";
+import { UpdateDialog } from "./UpdateDialog";
 import { usesOverlayTitleBar } from "./platform";
 import { useShellShortcuts } from "./useShellShortcuts";
 import "./shell.css";
@@ -80,6 +81,7 @@ export function AppShell({ children, inspector, onBrandClick, onTogglePlayPause 
       <DuplicatesDialog />
       <FilenameTagsDialog />
       <AlbumMatchDialog />
+      <UpdateDialog />
       <Toast />
       {/* Always mounted so playback survives immersive mode and screen changes. */}
       <audio ref={audioRef as RefObject<HTMLAudioElement>} src={audioSrc || undefined} preload="metadata" />

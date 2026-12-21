@@ -2,6 +2,7 @@ import { type KeyboardEvent, useEffect, useId, useMemo, useRef, useState } from 
 import { scanLibraryWithPicker } from "../actions/library";
 import { undoLast, undoWithToast } from "../actions/history";
 import { playFromLibraryCover, playNextTrack, playPreviousTrack } from "../actions/playback";
+import { checkForUpdates } from "../actions/updates";
 import { useFavoritesStore } from "../store/favoritesStore";
 import { albumIdsFor } from "../domain/albumMatch";
 import { useLibraryStore } from "../store/libraryStore";
@@ -101,6 +102,7 @@ export function CommandPalette({ onTogglePlayPause }: CommandPaletteProps) {
         settings.setSidebarCollapsed(!settings.sidebarCollapsed)
       ),
       command("autoeq", settings.audioAutoEq ? "Turn off Auto EQ" : "Turn on Auto EQ", () => settings.setAudioAutoEq(!settings.audioAutoEq)),
+      command("updates", "Check for updates", () => void checkForUpdates()),
       command("open", "Open music folder…", () => void scanLibraryWithPicker()),
     ];
     const needle = query.trim().toLowerCase();

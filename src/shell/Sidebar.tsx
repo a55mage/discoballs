@@ -1,10 +1,11 @@
-import { IconFolder, IconHeart, IconPlus, IconSidebar } from "../components/icons";
+import { IconDownload, IconFolder, IconHeart, IconPlus, IconSidebar } from "../components/icons";
 import { useFavoritesStore } from "../store/favoritesStore";
 import { useLibraryViewStore } from "../store/libraryViewStore";
 import { usePlaylistStore } from "../store/playlistStore";
 import { useLibraryStore } from "../store/libraryStore";
 import { useSettingsStore } from "../store/settingsStore";
 import { useUiStore } from "../store/uiStore";
+import { useUpdateStore } from "../store/updateStore";
 import { Cover, IconButton, cx } from "../ui";
 import { SCREENS } from "./screens";
 
@@ -23,6 +24,7 @@ export function Sidebar({ collapsed, canExpand }: SidebarProps) {
   const favoritesCount = useFavoritesStore((state) => state.favorites.length);
   const { filter, setFilter, setScope, setTab } = useLibraryViewStore();
   const { sidebarCollapsed, setSidebarCollapsed } = useSettingsStore();
+  const { update, setDialogOpen: setUpdateOpen } = useUpdateStore();
 
   const coverOf = (trackId: string) => tracks.find((track) => track.id === trackId)?.coverUrl;
   const mainScreens = SCREENS.filter((screen) => screen.id !== "settings");
@@ -110,6 +112,19 @@ export function Sidebar({ collapsed, canExpand }: SidebarProps) {
           <IconFolder aria-hidden="true" />
           <span>{folderPath}</span>
         </div>
+      ) : null}
+
+      {update ? (
+        <button
+          type="button"
+          className="shell__nav-btn shell__update"
+          aria-label={`Update to version ${update.version}`}
+          title={`DiscoBalls ${update.version} is available`}
+          onClick={() => setUpdateOpen(true)}
+        >
+          <IconDownload className="shell__nav-icon" aria-hidden="true" />
+          <span className="shell__navlabel">Update to {update.version}</span>
+        </button>
       ) : null}
 
       <div className="shell__side-foot">

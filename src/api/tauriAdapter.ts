@@ -5,6 +5,7 @@ import type {
   AlbumQuery,
   AlbumRelease,
   AlbumSummary,
+  AppUpdate,
   Beatmap,
   MediaControlEvent,
   NavidromeConnectionInput,
@@ -19,6 +20,7 @@ import type {
   Track,
   TrackTechnicalInfo,
   TrackUpdate,
+  UpdateProgress,
 } from "../types";
 
 type TauriInvoke = <T>(command: string, args?: Record<string, unknown>) => Promise<T>;
@@ -425,6 +427,18 @@ export const tauriAdapter: MusicAdapter = {
 
   async updateNowPlaying(info: NowPlayingInfo | null): Promise<void> {
     await getInvoke()<void>("update_now_playing", { info });
+  },
+
+  async checkForUpdate(): Promise<AppUpdate | null> {
+    return await getInvoke()<AppUpdate | null>("check_for_update");
+  },
+
+  async installUpdate(): Promise<void> {
+    await getInvoke()<void>("install_update");
+  },
+
+  onUpdateProgress(handler: (progress: UpdateProgress) => void): () => void {
+    return subscribe("update-progress", handler);
   },
 };
 

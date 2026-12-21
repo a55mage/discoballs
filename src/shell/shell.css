@@ -753,6 +753,73 @@ body {
   }
 }
 
+/* ---------- App update ---------- */
+.shell__update {
+  background: var(--db-accent-soft);
+  color: var(--db-accent-text);
+}
+.upd__intro {
+  margin: 0;
+  color: var(--db-ink-2);
+}
+.upd__notes {
+  max-height: 300px;
+  margin: 12px 0;
+  padding: 12px 14px;
+  overflow: auto;
+  border: 1px solid var(--db-line);
+  border-radius: var(--db-radius-md);
+  background: var(--db-surface-2);
+}
+.upd__notes:focus-visible {
+  outline: none;
+  box-shadow: var(--db-focus);
+}
+.upd__notes h3 {
+  margin: 14px 0 4px;
+  font-size: var(--db-text-md);
+}
+.upd__notes p {
+  margin: 0;
+}
+.upd__notes ul {
+  margin: 0;
+  padding-left: 18px;
+}
+.upd__notes li + li {
+  margin-top: 4px;
+}
+.upd__notes > :first-child {
+  margin-top: 0;
+}
+.upd__progress p {
+  margin: 6px 0 0;
+  color: var(--db-ink-2);
+  font-variant-numeric: tabular-nums;
+}
+.upd__bar {
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--db-line);
+}
+.upd__bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--db-accent);
+  transform-origin: 0 50%;
+  transition: transform 160ms linear;
+}
+.upd__bar.is-counting span {
+  width: 30%;
+  animation: scan-slide 1.4s ease-in-out infinite;
+}
+.upd__error {
+  margin: 0;
+  color: var(--db-warn);
+}
+
 /* ---------- Navidrome dialog content ---------- */
 .shell__dialog-form {
   display: flex;
