@@ -21,6 +21,7 @@ import { summarizeAlbums, summarizeArtists, type LibraryAlbumSummary, type Libra
 import type { HealthFilter, LibraryTab, SortKey } from "../../domain/libraryView";
 import { useVisibleTracks } from "../../hooks/useVisibleTracks";
 import { useFavoritesStore } from "../../store/favoritesStore";
+import { ScanLoader } from "../../shell/ScanLoader";
 import { useLibraryStore } from "../../store/libraryStore";
 import { useLibraryViewStore } from "../../store/libraryViewStore";
 import { useNavidromeStore } from "../../store/navidromeStore";
@@ -108,14 +109,22 @@ export function LibraryScreen({ onTogglePlayPause }: LibraryScreenProps) {
     view.setTab("tracks");
   }
 
+  if (tracks.length === 0 && isLoadingScan) {
+    return (
+      <div className="lib-screen lib-screen--empty">
+        <ScanLoader />
+      </div>
+    );
+  }
+
   if (tracks.length === 0) {
     return (
       <div className="lib-screen lib-screen--empty">
         <div className="lib-welcome">
-          <h2 className="db-text-display">{isLoadingScan ? "Scanning your music…" : "Your library is empty"}</h2>
+          <h2 className="db-text-display">Your library is empty</h2>
           <p>Open a folder with music files to read, edit and play them, or connect a Navidrome server.</p>
           <div className="lib-welcome__actions">
-            <Button variant="primary" size="lg" icon={<IconFolder />} disabled={isLoadingScan} onClick={() => void scanLibraryWithPicker()}>
+            <Button variant="primary" size="lg" icon={<IconFolder />} onClick={() => void scanLibraryWithPicker()}>
               Open music folder
             </Button>
             <Button size="lg" icon={<IconGlobe />} onClick={() => setNavidromePanelOpen(true)}>Connect Navidrome</Button>

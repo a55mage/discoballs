@@ -11,6 +11,7 @@ import type {
   OnlineMatch,
   RenameConfig,
   SaveTrackResult,
+  ScanProgress,
   ScanResult,
   SearchQuery,
   Track,
@@ -147,21 +148,23 @@ function getMockToneUrl(): string {
   return mockToneUrl;
 }
 
-export const mockAdapter: MusicAdapter = {
-  async selectFolderAndScan(): Promise<ScanResult> {
-    await wait(300);
-    return {
-      folderPath: "/Music",
-      tracks,
-    };
-  },
+const scanProgressHandlers = new Set<(progress: ScanProgress) => void>();
 
+export const mockAdapter: MusicAdapter = {
   async scanFolder(path: string): Promise<ScanResult> {
-    await wait(220);
+    for (let done = 0; done <= tracks.length; done += Math.ceil(tracks.length / 4)) {
+      scanProgressHandlers.forEach((handler) => handler({ done, total: tracks.length }));
+      await wait(50);
+    }
     return {
       folderPath: path || "/Music",
       tracks,
     };
+  },
+
+  onScanProgress(handler: (progress: ScanProgress) => void): () => void {
+    scanProgressHandlers.add(handler);
+    return () => scanProgressHandlers.delete(handler);
   },
 
   async pickFolder(): Promise<string | null> {

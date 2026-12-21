@@ -1,16 +1,15 @@
 use base64::engine::general_purpose::STANDARD as BASE64;
 use base64::Engine;
-use lofty::config::WriteOptions;
 use lofty::file::{AudioFile, FileType, TaggedFileExt};
 use lofty::picture::{MimeType, Picture, PictureType};
 use lofty::prelude::Accessor;
-use lofty::probe::Probe;
-use lofty::tag::{ItemKey, Tag, TagExt, TagType};
+use lofty::tag::{ItemKey, TagType};
 use reqwest::Client;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 mod beatmap;
 mod media_controls;
+mod tag_read;
 
 use std::collections::HashSet;
 use std::fs;
@@ -38,6 +37,8 @@ struct Track {
     navidrome_source: Option<NavidromeTrackSource>,
     /// When the track entered the library, in milliseconds since the Unix epoch.
     added_at: Option<i64>,
+    /// Why the file cannot be opened: `not-found` when the folder lists it but the system cannot find it.
+    read_error: Option<String>,
 }
 
 #[derive(Debug, Serialize, Deserialize, Clone)]
@@ -190,14 +191,61 @@ fn pick_music_folder() -> Option<String> {
         .map(|p| p.to_string_lossy().to_string())
 }
 
-#[tauri::command]
-fn scan_folder(path: String) -> Result<ScanResult, String> {
+/// Files read at the same time. On a network drive almost all the time goes into waiting for each file.
+const SCAN_WORKERS: usize = 8;
+
+/// How far a folder scan is. `total` is 0 while the files are still being counted (`done` is then the count so far).
+#[derive(Clone, Copy, Serialize)]
+struct ScanProgress {
+    done: usize,
+    total: usize,
+}
+
+/// Reads many files side by side; the order of the result is not the order of `paths`.
+fn read_tracks(paths: &[PathBuf], report: &(dyn Fn(ScanProgress) + Sync)) -> Vec<Track> {
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let done = std::sync::atomic::AtomicUsize::new(0);
+    std::thread::scope(|scope| {
+        let workers: Vec<_> = (0..SCAN_WORKERS.min(paths.len()))
+            .map(|_| {
+                scope.spawn(|| {
+                    let mut tracks = Vec::new();
+                    while let Some(path) = paths.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed)) {
+                        tracks.push(read_track(path));
+                        let done = done.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
+                        report(ScanProgress { done, total: paths.len() });
+                    }
+                    tracks
+                })
+            })
+            .collect();
+        workers.into_iter().flat_map(|worker| worker.join().unwrap_or_default()).collect()
+    })
+}
+
+// `async`: these commands touch the disk, so they run off the main thread and never freeze the window.
+#[tauri::command(async)]
+fn scan_folder(app: tauri::AppHandle, path: String) -> Result<ScanResult, String> {
+    use tauri::Emitter;
+    // A few updates per second are enough for the eye; the last one always goes out.
+    let last_sent = std::sync::Mutex::new(None::<std::time::Instant>);
+    scan_tracks(path, &|progress| {
+        let Ok(mut last_sent) = last_sent.lock() else { return };
+        let is_due = last_sent.is_none_or(|sent| sent.elapsed() >= Duration::from_millis(120));
+        if is_due || progress.done == progress.total {
+            *last_sent = Some(std::time::Instant::now());
+            let _ = app.emit("scan-progress", progress);
+        }
+    })
+}
+
+fn scan_tracks(path: String, report: &(dyn Fn(ScanProgress) + Sync)) -> Result<ScanResult, String> {
     let root = PathBuf::from(&path);
     if !root.exists() {
         return Err(format!("Folder not found: {path}"));
     }
 
-    let mut tracks = Vec::new();
+    let mut paths = Vec::new();
     for entry in WalkDir::new(&root).into_iter().filter_map(Result::ok) {
         if !entry.file_type().is_file() {
             continue;
@@ -208,9 +256,11 @@ fn scan_folder(path: String) -> Result<ScanResult, String> {
             continue;
         }
 
-        tracks.push(read_track(p));
+        paths.push(p.to_path_buf());
+        report(ScanProgress { done: paths.len(), total: 0 });
     }
 
+    let mut tracks = read_tracks(&paths, report);
     tracks.sort_by(|a, b| a.path.cmp(&b.path));
     Ok(ScanResult {
         folder_path: path,
@@ -446,7 +496,7 @@ async fn navidrome_scan_library(input: NavidromeConnectInput) -> Result<ScanResu
     })
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn save_track(input: SaveTrackInput) -> Result<SaveTrackOutput, String> {
     let original_path = PathBuf::from(&input.path);
     if !original_path.exists() {
@@ -461,7 +511,7 @@ fn save_track(input: SaveTrackInput) -> Result<SaveTrackOutput, String> {
     })
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn rename_track(input: SaveTrackInput) -> Result<SaveTrackOutput, String> {
     let original_path = PathBuf::from(&input.path);
     if !original_path.exists() {
@@ -487,7 +537,7 @@ fn validate_file_name(name: &str) -> Result<(), String> {
 }
 
 /// Renames a file inside its own folder (used to restore a name after an undo).
-#[tauri::command]
+#[tauri::command(async)]
 fn rename_file(path: String, file_name: String) -> Result<SaveTrackOutput, String> {
     let original = PathBuf::from(&path);
     if !original.exists() {
@@ -507,15 +557,24 @@ fn rename_file(path: String, file_name: String) -> Result<SaveTrackOutput, Strin
     })
 }
 
-#[tauri::command]
-fn get_audio_data_url(path: String) -> Result<String, String> {
+#[tauri::command(async)]
+fn get_audio_bytes(path: String) -> Result<tauri::ipc::Response, String> {
     let bytes = fs::read(&path).map_err(|e| format!("Audio read error: {e}"))?;
-    let mime = mime_from_audio_path(&path);
-    Ok(format!("data:{};base64,{}", mime, BASE64.encode(bytes)))
+    let mime = tag_read::sniff_mime(&bytes).unwrap_or_else(|| mime_from_audio_path(&path));
+    Ok(tauri::ipc::Response::new(with_mime_trailer(bytes, mime)))
+}
+
+/// Audio travels as raw bytes: the web view refuses to play long files given as a `data:` URL.
+/// The MIME type follows the audio, then one byte with its length (read by `src/audio/audioSource.ts`).
+fn with_mime_trailer(mut bytes: Vec<u8>, mime: &str) -> Vec<u8> {
+    let mime = if mime.len() <= u8::MAX as usize { mime } else { "application/octet-stream" };
+    bytes.extend_from_slice(mime.as_bytes());
+    bytes.push(mime.len() as u8);
+    bytes
 }
 
 #[tauri::command]
-async fn navidrome_get_audio_data_url(source: NavidromeTrackSource) -> Result<String, String> {
+async fn navidrome_get_audio_bytes(source: NavidromeTrackSource) -> Result<tauri::ipc::Response, String> {
     let base_url = normalize_navidrome_base_url(&source.base_url)?;
     let client = Client::builder()
         .user_agent(USER_AGENT)
@@ -538,7 +597,7 @@ async fn navidrome_get_audio_data_url(source: NavidromeTrackSource) -> Result<St
     let mime = response_mime
         .or(source.content_type)
         .unwrap_or_else(|| "audio/mpeg".to_string());
-    Ok(format!("data:{};base64,{}", mime, BASE64.encode(bytes)))
+    Ok(tauri::ipc::Response::new(with_mime_trailer(bytes, &mime)))
 }
 
 #[tauri::command]
@@ -668,7 +727,7 @@ async fn analyze_navidrome_beatmap(app: tauri::AppHandle, source: NavidromeTrack
     analyze_and_cache(Box::new(std::io::Cursor::new(bytes)), Some("mp3".to_string()), cache_path).await
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn get_track_technical_info(path: String) -> Result<TrackTechnicalInfo, String> {
     let audio_path = PathBuf::from(&path);
     if !audio_path.exists() {
@@ -691,7 +750,8 @@ fn get_track_technical_info(path: String) -> Result<TrackTechnicalInfo, String> 
     let mut replaygain_track_db = None;
     let mut replaygain_album_db = None;
 
-    if let Ok(tagged_file) = Probe::open(&audio_path).and_then(|p| p.read()) {
+    let tagged_file = tag_read::read_tagged_file(&audio_path);
+    if let Ok(tagged_file) = tagged_file {
         if let Some(tag) = tagged_file.primary_tag().or_else(|| tagged_file.first_tag()) {
             replaygain_track_db = tag
                 .get_string(&ItemKey::ReplayGainTrackGain)
@@ -709,6 +769,11 @@ fn get_track_technical_info(path: String) -> Result<TrackTechnicalInfo, String> 
         sample_rate_hz = properties.sample_rate();
         channels = properties.channels();
         bit_depth = properties.bit_depth();
+    } else if let Some(recovered) = tag_read::recover(&audio_path) {
+        duration_seconds = recovered.duration_seconds;
+        sample_rate_hz = recovered.sample_rate_hz;
+        replaygain_track_db = recovered.tag.get_string(&ItemKey::ReplayGainTrackGain).and_then(parse_replaygain);
+        replaygain_album_db = recovered.tag.get_string(&ItemKey::ReplayGainAlbumGain).and_then(parse_replaygain);
     }
 
     Ok(TrackTechnicalInfo {
@@ -818,6 +883,9 @@ fn open_track_in_file_manager(path: String) -> Result<(), String> {
 }
 
 fn is_supported_audio_path(path: &Path) -> bool {
+    if tag_read::is_apple_double(path) {
+        return false;
+    }
     let file_name = path
         .file_name()
         .and_then(|s| s.to_str())
@@ -850,33 +918,40 @@ fn read_track(path: &Path) -> Track {
     let mut genre = String::new();
     let mut cover_data_url = None;
 
-    if let Ok(tagged_file) = Probe::open(path).and_then(|p| p.read()) {
-        if let Some(tag) = tagged_file.primary_tag().or_else(|| tagged_file.first_tag()) {
-            if let Some(v) = tag.title() {
-                if !v.trim().is_empty() {
-                    title = v.to_string();
-                }
+    let tag = tag_read::read_tag(path);
+    // Only a file without readable tags may be one that cannot be opened: no extra access for the others.
+    let read_error = match tag {
+        Some(_) => None,
+        None => fs::File::open(path).err().map(|error| match error.kind() {
+            std::io::ErrorKind::NotFound => "not-found".to_string(),
+            _ => error.to_string(),
+        }),
+    };
+    if let Some(tag) = tag {
+        if let Some(v) = tag.title() {
+            if !v.trim().is_empty() {
+                title = v.to_string();
             }
-            if let Some(v) = tag.artist() {
-                artist = v.to_string();
-            }
-            if let Some(v) = tag.album() {
-                album = v.to_string();
-            }
-            if let Some(v) = tag.track() {
-                tracknumber = v.to_string();
-            }
-            if let Some(v) = tag.year() {
-                year = v.to_string();
-            }
-            if let Some(v) = tag.genre() {
-                genre = v.to_string();
-            }
+        }
+        if let Some(v) = tag.artist() {
+            artist = v.to_string();
+        }
+        if let Some(v) = tag.album() {
+            album = v.to_string();
+        }
+        if let Some(v) = tag.track() {
+            tracknumber = v.to_string();
+        }
+        if let Some(v) = tag.year() {
+            year = v.to_string();
+        }
+        if let Some(v) = tag.genre() {
+            genre = v.to_string();
+        }
 
-            if let Some(pic) = tag.pictures().first() {
-                let mime = mime_type_to_str(pic.mime_type());
-                cover_data_url = encode_data_url(pic.data(), mime);
-            }
+        if let Some(pic) = tag.pictures().first() {
+            let mime = mime_type_to_str(pic.mime_type());
+            cover_data_url = encode_data_url(pic.data(), mime);
         }
     }
 
@@ -893,6 +968,7 @@ fn read_track(path: &Path) -> Track {
         cover_data_url,
         navidrome_source: None,
         added_at: file_added_at(path),
+        read_error,
     }
 }
 
@@ -949,19 +1025,7 @@ fn parse_iso_timestamp_millis(value: &str) -> Option<i64> {
 }
 
 fn write_metadata_and_cover(path: &Path, input: &SaveTrackInput) -> Result<(), String> {
-    let tag_type = primary_tag_type_for_path(path)?;
-
-    let mut tag = match Probe::open(path).and_then(|p| p.read()) {
-        Ok(tagged_file) => tagged_file
-            .primary_tag()
-            .cloned()
-            .unwrap_or_else(|| Tag::new(tag_type)),
-        Err(_) => {
-            // Some files contain malformed/truncated metadata blocks (e.g. broken ID3v2 frames).
-            // In that case, start from a clean tag so users can still save updated fields.
-            Tag::new(tag_type)
-        }
-    };
+    let mut tag = tag_read::tag_for_editing(path)?;
 
     tag.set_title(input.title.clone());
     tag.set_artist(input.artist.clone());
@@ -984,8 +1048,7 @@ fn write_metadata_and_cover(path: &Path, input: &SaveTrackInput) -> Result<(), S
         tag.remove_picture_type(PictureType::CoverFront);
     }
 
-    tag.save_to_path(path, WriteOptions::default())
-        .map_err(|e| format!("Metadata save error: {e}"))
+    tag_read::write_tag(&tag, path)
 }
 
 fn maybe_rename_path(path: &Path, input: &SaveTrackInput) -> Result<PathBuf, String> {
@@ -1374,6 +1437,7 @@ fn navidrome_song_to_track(
             content_type,
         }),
         added_at,
+        read_error: None,
     })
 }
 
@@ -1843,14 +1907,14 @@ fn main() {
             search_online,
             navidrome_ping,
             navidrome_scan_library,
-            navidrome_get_audio_data_url,
+            navidrome_get_audio_bytes,
             navidrome_get_cover_data_url,
             save_track,
             rename_track,
             rename_file,
             search_albums,
             get_album_release,
-            get_audio_data_url,
+            get_audio_bytes,
             get_track_technical_info,
             analyze_track_beatmap,
             analyze_navidrome_beatmap,
@@ -2015,6 +2079,43 @@ mod tests {
                 primary_tag_type_for_path(Path::new(path)).unwrap(),
                 expected
             );
+        }
+    }
+
+    #[test]
+    fn audio_bytes_end_with_their_mime_type() {
+        assert_eq!(with_mime_trailer(vec![1, 2], "audio/flac"), b"\x01\x02audio/flac\x0a");
+    }
+
+    #[test]
+    fn a_folder_scan_lists_every_track_once_in_path_order() {
+        let dir = std::env::temp_dir().join(format!("discoballs-scan-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        for index in 0..40 {
+            fs::write(dir.join(format!("{index:02}.mp3")), b"not really audio").unwrap();
+        }
+        fs::write(dir.join("._00.mp3"), b"side file").unwrap();
+        fs::write(dir.join("cover.jpg"), b"image").unwrap();
+        let reports = std::sync::Mutex::new(Vec::new());
+        let result = scan_tracks(dir.to_string_lossy().to_string(), &|progress| reports.lock().unwrap().push(progress)).unwrap();
+        fs::remove_dir_all(&dir).unwrap();
+        let titles: Vec<String> = result.tracks.iter().map(|track| track.title.clone()).collect();
+        assert_eq!(titles, (0..40).map(|index| format!("{index:02}")).collect::<Vec<_>>());
+        assert!(result.tracks.iter().all(|track| track.read_error.is_none()));
+        let reports = reports.into_inner().unwrap();
+        assert_eq!(reports.iter().filter(|progress| progress.total == 0).count(), 40, "counting");
+        assert_eq!(reports.iter().filter(|progress| progress.total == 40).map(|progress| progress.done).max(), Some(40), "reading");
+    }
+
+    /// Manual check of a real library: `SCAN_DIR=/music cargo test --release scan_real_folder -- --ignored --nocapture`
+    #[test]
+    #[ignore]
+    fn scan_real_folder() {
+        let started = std::time::Instant::now();
+        let result = scan_tracks(std::env::var("SCAN_DIR").expect("set SCAN_DIR"), &|_| {}).unwrap();
+        println!("{} tracks in {:.1?}", result.tracks.len(), started.elapsed());
+        for track in result.tracks.iter().filter(|track| track.read_error.is_some()) {
+            println!("  cannot open ({}): {}", track.read_error.as_deref().unwrap(), track.path);
         }
     }
 

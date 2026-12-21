@@ -56,10 +56,11 @@ export function PlayerBar({ onTogglePlayPause }: PlayerBarProps) {
 
       <div className="shell__player-center">
         <TransportControls onTogglePlayPause={onTogglePlayPause} />
-        <SeekBar />
         {player.audioError && infoTrack ? (
           <span className="shell__player-error" role="status">{player.audioError}</span>
-        ) : null}
+        ) : (
+          <SeekBar />
+        )}
       </div>
 
       <div className="shell__player-tools">

@@ -23,6 +23,8 @@ export type Track = {
   source?: NavidromeTrackSource;
   /** When the track entered the library (file creation time, or the server's date), ms since the epoch. */
   addedAt?: number;
+  /** Why the file cannot be opened: `not-found` when its folder lists it but the system cannot find it. */
+  readError?: string;
 };
 
 export type TrackTechnicalInfo = {
@@ -86,6 +88,12 @@ export type NavidromeBookmark = NavidromeConnectionInput & {
   id: string;
   connectOnOpen: boolean;
   lastConnectedAt?: string;
+};
+
+/** How far a folder scan is. `total` is 0 while the files are still being counted (`done` is then the count so far). */
+export type ScanProgress = {
+  done: number;
+  total: number;
 };
 
 export type ScanResult = {

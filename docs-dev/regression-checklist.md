@@ -27,7 +27,14 @@ Automated: `npm test`, `npx tsc --noEmit`, `cargo test` in `src-tauri/`.
 - [ ] The app opens on the Library (after updating, once, even if the Tag Editor was saved); Settings → Start on still works
 
 ## Library
+- [ ] `._Name.flac` files (macOS side files on network drives) are not listed
+- [ ] A file with truncated extra ID3 tags, or with the wrong extension, shows its tags and cover and plays; saving keeps the cover
+- [ ] Saving tags works on MP3s with empty space or a second tag before the audio, and keeps the fields the editor does not show (MusicBrainz ids, ISRC, comments)
+- [ ] A file the system cannot open is marked "Can't be opened", and the inspector explains why
 - [ ] Open folder via picker; tracks, covers and counts appear
+- [ ] While a large or network folder is scanned the window stays responsive: an empty library shows the disco ball loader (tracks found, then percentage and time left); with a library on screen, a thin bar on top and the percentage in "Open folder"
+- [ ] A FLAC larger than 50 MB plays, seeks and shows the visualizer
+- [ ] A playback error is readable in the player bar, in place of the seek bar
 - [ ] Auto-open default folder on launch (setting on/off)
 - [ ] The view switch and the filter box share one toolbar row (web)
 - [ ] Two list styles (list, grid of covers); the choice persists (web)

@@ -520,6 +520,11 @@
 .lib-issues strong {
   color: var(--db-accent-text);
 }
+.lib-issues__why {
+  margin: 0;
+  color: var(--db-ink-2);
+  font-size: var(--db-text-sm);
+}
 .lib-issues__list {
   display: flex;
   gap: 6px;

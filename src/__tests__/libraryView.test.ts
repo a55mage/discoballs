@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildFolderEntries,
   countHealth,
+  describeReadError,
   duplicateKey,
   findDuplicateGroups,
   suggestKeep,
@@ -88,6 +89,17 @@ describe("getVisibleTracks", () => {
     expect(getVisibleTracks(tracks, view({ sortKey: "title" }), new Set()).map((t) => t.id)).toEqual(["2", "1", "3"]);
     expect(getVisibleTracks(tracks, view({ sortKey: "title", sortDirection: "desc" }), new Set()).map((t) => t.id)).toEqual(["3", "1", "2"]);
     expect(getVisibleTracks(tracks, view({ sortDirection: "desc" }), new Set()).map((t) => t.id)).toEqual(["3", "2", "1"]);
+  });
+});
+
+describe("files that cannot be opened", () => {
+  it("reports only that, and suggests a rename when the name has special letters", () => {
+    const accented = track("1", { path: "/Volumes/Music/Sì lo so.mp3", readError: "not-found", hasCover: false, artist: "", year: "" });
+    expect(getTrackIssues(accented, new Set(["1"]))).toEqual(["Can't be opened"]);
+    expect(describeReadError(accented)).toContain("rename the file");
+    expect(describeReadError(track("2", { readError: "not-found" }))).toContain("open the folder again");
+    expect(describeReadError(track("3", { readError: "Permission denied" }))).toContain("Permission denied");
+    expect(describeReadError(track("4"))).toBe("");
   });
 });
 

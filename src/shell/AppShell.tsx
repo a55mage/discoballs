@@ -16,6 +16,7 @@ import { Header } from "./Header";
 import { NavidromeDialog } from "./NavidromeDialog";
 import { Toast } from "./Toast";
 import { PlayerBar } from "./PlayerBar";
+import { ScanBar } from "./ScanLoader";
 import { Sidebar } from "./Sidebar";
 import { usesOverlayTitleBar } from "./platform";
 import { useShellShortcuts } from "./useShellShortcuts";
@@ -64,6 +65,7 @@ export function AppShell({ children, inspector, onBrandClick, onTogglePlayPause 
       {!isImmersive ? <Header onBrandClick={onBrandClick} /> : null}
 
       <main className="shell__content">
+        {!isImmersive ? <ScanBar /> : null}
         {isImmersive ? <h1 className="db-sr-only">Now Playing</h1> : null}
         <div className="shell__screen">
           <div className="shell__screen-body">{children}</div>

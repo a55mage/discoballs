@@ -510,11 +510,11 @@ body {
   font-variant-numeric: tabular-nums;
   text-align: center;
 }
+/* Takes the place of the seek bar: nothing to seek in when a track can't be played. */
 .shell__player-error {
-  position: absolute;
-  bottom: -14px;
   color: var(--db-warn);
-  font-size: var(--db-text-xs);
+  font-size: var(--db-text-sm);
+  line-height: 20px;
 }
 .shell__player-tools {
   display: flex;
@@ -631,6 +631,125 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .shell__backdrop-img {
     animation: none;
+  }
+}
+
+/* ---------- Library loading ---------- */
+.scan-loader {
+  margin: auto;
+  padding: 18px;
+  text-align: center;
+}
+.scan-loader__ring {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 148px;
+  height: 148px;
+  margin: 0 auto 18px;
+}
+.scan-loader__ring svg {
+  position: absolute;
+  inset: 0;
+  transform: rotate(-90deg);
+}
+.scan-loader__ring circle {
+  fill: none;
+  stroke-width: 5;
+}
+.scan-loader__track {
+  stroke: var(--db-line);
+}
+.scan-loader__fill {
+  stroke: var(--db-accent);
+  stroke-linecap: round;
+  transition: stroke-dasharray 260ms linear;
+}
+.scan-loader__ring.is-counting svg {
+  animation: scan-turn 1.4s linear infinite;
+}
+.scan-loader__ring img {
+  position: relative;
+  width: 84px;
+  height: 84px;
+  animation: scan-swing 2.8s ease-in-out infinite;
+  transform-origin: 50% -30%;
+}
+/* Light coming off the ball. */
+.scan-loader__glow {
+  position: absolute;
+  inset: 14px;
+  border-radius: 50%;
+  background: conic-gradient(
+    from 0deg,
+    transparent 0 12%,
+    var(--db-accent) 18%,
+    transparent 24% 46%,
+    var(--db-accent) 52%,
+    transparent 58% 80%,
+    var(--db-accent) 86%,
+    transparent 92%
+  );
+  filter: blur(10px);
+  opacity: 0.4;
+  animation: scan-turn 6s linear infinite;
+}
+.scan-loader h2 {
+  margin: 0 0 6px;
+  font-size: var(--db-text-2xl);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.scan-loader p {
+  margin: 0;
+  color: var(--db-ink);
+  font-variant-numeric: tabular-nums;
+}
+.scan-loader .scan-loader__hint {
+  margin-top: 6px;
+  color: var(--db-ink-2);
+  font-size: var(--db-text-sm);
+}
+.scan-bar {
+  position: absolute;
+  z-index: 3;
+  inset: 0 0 auto;
+  height: 3px;
+  overflow: hidden;
+  background: var(--db-line);
+  pointer-events: none;
+}
+.scan-bar span {
+  display: block;
+  height: 100%;
+  background: var(--db-accent);
+  transform-origin: 0 50%;
+  transition: transform 260ms linear;
+}
+.scan-bar.is-counting span {
+  width: 30%;
+  animation: scan-slide 1.4s ease-in-out infinite;
+}
+@keyframes scan-turn {
+  from { rotate: 0deg; }
+  to { rotate: 360deg; }
+}
+@keyframes scan-swing {
+  0%, 100% { rotate: -5deg; }
+  50% { rotate: 5deg; }
+}
+@keyframes scan-slide {
+  from { translate: -100% 0; }
+  to { translate: 340% 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scan-loader__ring img,
+  .scan-loader__glow {
+    animation: none;
+  }
+  .scan-loader__ring.is-counting svg,
+  .scan-bar.is-counting span {
+    animation-duration: 4s;
   }
 }
 

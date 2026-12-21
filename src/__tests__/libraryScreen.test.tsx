@@ -9,7 +9,6 @@ vi.mock("../api", () => ({
     getTrackTechnicalInfo: async () => null,
     getAudioSource: async () => "",
     getTrackCoverSource: async () => null,
-    selectFolderAndScan: async () => ({ folderPath: "", tracks: [] }),
     scanFolder: async () => ({ folderPath: "", tracks: [] }),
     searchOnline: async () => [],
   },

@@ -10,6 +10,7 @@ import type {
   OnlineMatch,
   RenameConfig,
   SaveTrackResult,
+  ScanProgress,
   ScanResult,
   SearchQuery,
   Track,
@@ -18,8 +19,9 @@ import type {
 } from "../types";
 
 export interface MusicAdapter {
-  selectFolderAndScan(): Promise<ScanResult>;
   scanFolder(path: string): Promise<ScanResult>;
+  /** Calls `handler` while a folder is being scanned; returns the unsubscribe function. */
+  onScanProgress(handler: (progress: ScanProgress) => void): () => void;
   pickFolder(): Promise<string | null>;
   saveTrack(
     trackId: string,

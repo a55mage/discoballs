@@ -10,7 +10,7 @@ export type SortDirection = "asc" | "desc";
 /** Narrows the track list to one album or one artist (set by clicking a card in Albums / Artists). */
 export type LibraryScope = { kind: "album"; artist: string; album: string } | { kind: "artist"; artist: string } | null;
 
-export type TrackIssue = "No cover" | "Missing tags" | "No genre" | "No year" | "Possible duplicate";
+export type TrackIssue = "Can't be opened" | "No cover" | "Missing tags" | "No genre" | "No year" | "Possible duplicate";
 
 export const UNKNOWN_ARTIST = "Unknown artist";
 export const UNKNOWN_ALBUM = "Unknown album";
@@ -99,8 +99,22 @@ export function suggestKeep(group: DuplicateGroup): Track {
   return group.tracks.reduce((best, track, index) => (score(track, index) > score(best, group.tracks.indexOf(best)) ? track : best), group.tracks[0]);
 }
 
+/** Explains why a file cannot be opened, and what to do about it. Empty when it can. */
+export function describeReadError(track: Track): string {
+  if (!track.readError) return "";
+  if (track.readError !== "not-found") return `The system can't open this file: ${track.readError}`;
+  // Network drives can store an accented letter as two characters; macOS then asks for a name that is not there.
+  // eslint-disable-next-line no-control-regex
+  if (/[^\x00-\x7f]/.test(track.path)) {
+    return "The folder lists this file, but the system can't find it by that name. On a network drive this usually comes from how the accented or special letters are stored: rename the file from the drive itself (for example its web page), typing those letters again.";
+  }
+  return "The folder lists this file, but the system can't find it. It may have been moved or renamed: open the folder again.";
+}
+
 export function getTrackIssues(track: Track, duplicateIds: Set<string>): TrackIssue[] {
   const issues: TrackIssue[] = [];
+  // Its tags and cover are unknown, not missing.
+  if (track.readError) return ["Can't be opened"];
   if (!hasCover(track)) issues.push("No cover");
   if (!hasCoreTags(track)) issues.push("Missing tags");
   if (!track.genre.trim()) issues.push("No genre");

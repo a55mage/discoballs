@@ -1,7 +1,9 @@
 import { IconFolder, IconGlobe, IconMoon, IconSearch, IconSun } from "../components/icons";
 import appIcon from "../assets/discoballs-icon.png";
 import { scanLibraryWithPicker } from "../actions/library";
+import { describeScan, getScanPercent } from "../domain/scanProgress";
 import { useSettingsStore } from "../store/settingsStore";
+import { useLibraryStore } from "../store/libraryStore";
 import { useNavidromeStore } from "../store/navidromeStore";
 import { useUiStore } from "../store/uiStore";
 import { Button, IconButton, cx } from "../ui";
@@ -18,6 +20,8 @@ export function Header({ onBrandClick }: HeaderProps) {
   const setNavidromePanelOpen = useNavidromeStore((state) => state.setIsNavidromePanelOpen);
   const isConnecting = useNavidromeStore((state) => state.isConnectingNavidrome);
   const connected = useNavidromeStore((state) => state.connectedNavidromeServer);
+  const scan = useLibraryStore((state) => state.scanProgress);
+  const scanPercent = scan ? getScanPercent(scan) : null;
   const isDark = colorMode === "dark";
   const serverLabel = isConnecting ? "Connecting…" : connected ? connected.name : "Connect server";
 
@@ -52,8 +56,8 @@ export function Header({ onBrandClick }: HeaderProps) {
           <span className="shell__server-name">{serverLabel}</span>
           <span className={cx("shell__dot", connected && "is-on", isConnecting && "is-busy")} aria-hidden="true" />
         </Button>
-        <Button variant="primary" icon={<IconFolder />} onClick={() => void scanLibraryWithPicker()}>
-          Open folder
+        <Button variant="primary" icon={<IconFolder />} disabled={Boolean(scan)} title={scan ? describeScan(scan, Date.now()) : undefined} onClick={() => void scanLibraryWithPicker()}>
+          {scan ? scanPercent === null ? "Scanning…" : `Scanning ${scanPercent}%` : "Open folder"}
         </Button>
       </div>
     </header>

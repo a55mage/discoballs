@@ -1,3 +1,4 @@
+import { createAudioSource } from "../audio/audioSource";
 import { listen } from "@tauri-apps/api/event";
 import type { MusicAdapter } from "./adapter";
 import type {
@@ -12,6 +13,7 @@ import type {
   OnlineMatch,
   RenameConfig,
   SaveTrackResult,
+  ScanProgress,
   ScanResult,
   SearchQuery,
   Track,
@@ -53,6 +55,7 @@ type TauriTrack = {
   cover_data_url?: string | null;
   navidrome_source?: TauriNavidromeTrackSource | null;
   added_at?: number | null;
+  read_error?: string | null;
 };
 
 type TauriNavidromeTrackSource = {
@@ -171,6 +174,7 @@ function mapTrack(t: TauriTrack): Track {
       : undefined),
     source: navidromeSource,
     addedAt: t.added_at ?? undefined,
+    readError: t.read_error ?? undefined,
   };
 }
 
@@ -211,21 +215,21 @@ function mapNavidromeConnectionResult(result: TauriNavidromeConnectionResult): N
   };
 }
 
+/** Listens to a backend event; the returned function stops it, even before the listener is ready. */
+function subscribe<T>(event: string, handler: (payload: T) => void): () => void {
+  let unlisten: (() => void) | null = null;
+  let stopped = false;
+  void listen<T>(event, ({ payload }) => handler(payload)).then((stop) => {
+    if (stopped) stop();
+    else unlisten = stop;
+  });
+  return () => {
+    stopped = true;
+    unlisten?.();
+  };
+}
+
 export const tauriAdapter: MusicAdapter = {
-  async selectFolderAndScan(): Promise<ScanResult> {
-    const invoke = getInvoke();
-    const selectedPath = await invoke<string | null>("pick_music_folder");
-    if (!selectedPath) {
-      return { folderPath: "", tracks: [] };
-    }
-
-    const result = await invoke<TauriScanResult>("scan_folder", { path: selectedPath });
-    return {
-      folderPath: result.folder_path,
-      tracks: result.tracks.map(mapTrack),
-    };
-  },
-
   async scanFolder(path: string): Promise<ScanResult> {
     const invoke = getInvoke();
     const result = await invoke<TauriScanResult>("scan_folder", { path });
@@ -358,7 +362,7 @@ export const tauriAdapter: MusicAdapter = {
   async getAudioSource(track: Track): Promise<string> {
     const invoke = getInvoke();
     if (track.source?.type === "navidrome") {
-      return await invoke<string>("navidrome_get_audio_data_url", {
+      const reply = await invoke<ArrayBuffer>("navidrome_get_audio_bytes", {
         source: {
           base_url: track.source.baseUrl,
           username: track.source.username,
@@ -369,8 +373,9 @@ export const tauriAdapter: MusicAdapter = {
           content_type: track.source.contentType ?? null,
         },
       });
+      return createAudioSource(reply);
     }
-    return await invoke<string>("get_audio_data_url", { path: track.path });
+    return createAudioSource(await invoke<ArrayBuffer>("get_audio_bytes", { path: track.path }));
   },
 
   async getTrackTechnicalInfo(path: string): Promise<TrackTechnicalInfo | null> {
@@ -411,16 +416,11 @@ export const tauriAdapter: MusicAdapter = {
   },
 
   onMediaControl(handler: (event: MediaControlEvent) => void): () => void {
-    let unlisten: (() => void) | null = null;
-    let stopped = false;
-    void listen<MediaControlEvent>("media-control", (event) => handler(event.payload)).then((stop) => {
-      if (stopped) stop();
-      else unlisten = stop;
-    });
-    return () => {
-      stopped = true;
-      unlisten?.();
-    };
+    return subscribe("media-control", handler);
+  },
+
+  onScanProgress(handler: (progress: ScanProgress) => void): () => void {
+    return subscribe("scan-progress", handler);
   },
 
   async updateNowPlaying(info: NowPlayingInfo | null): Promise<void> {

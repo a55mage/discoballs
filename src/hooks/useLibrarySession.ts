@@ -3,6 +3,7 @@ import { applyLoadedLibrary } from "../actions/library";
 import { connectNavidromeBookmark } from "../actions/navidrome";
 import { cancelOnlineSearch } from "../actions/onlineSearch";
 import { adapter } from "../api";
+import { SCAN_STARTING, advanceScan } from "../domain/scanProgress";
 import { useVisibleTracks } from "./useVisibleTracks";
 import { useLibraryStore } from "../store/libraryStore";
 import { clearPendingStartupConnection, isStartupConnectionPending, useNavidromeStore } from "../store/navidromeStore";
@@ -62,6 +63,12 @@ export function useLibrarySession(): void {
     }
   }, []);
 
+  // Follow the running folder scan.
+  useEffect(
+    () => adapter.onScanProgress((progress) => useLibraryStore.getState().setScanProgress((scan) => advanceScan(scan, progress, Date.now()))),
+    []
+  );
+
   // Auto-open the default folder.
   useEffect(() => {
     if (!autoOpenDefaultFolder || !defaultFolderPath || hasAutoOpenedDefaultFolderRef.current) {
@@ -76,6 +83,7 @@ export function useLibrarySession(): void {
     if (!shouldHydrateFromSnapshot) {
       library.setIsLoadingScan(true);
     }
+    library.setScanProgress(SCAN_STARTING);
     void (async () => {
       try {
         const result = await adapter.scanFolder(defaultFolderPath);
@@ -99,6 +107,7 @@ export function useLibrarySession(): void {
         editor.setSearchStatus(`Auto-open scan error: ${formatError(error)}`);
       } finally {
         library.setIsLoadingScan(false);
+        library.setScanProgress(null);
       }
     })();
     // The scan runs once per launch and is deliberately not cancelled on re-render: the guard above

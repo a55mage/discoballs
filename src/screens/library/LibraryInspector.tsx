@@ -6,7 +6,7 @@ import { clearSelection } from "../../actions/librarySelection";
 import { searchOnlineForTrack } from "../../actions/library";
 import { enqueueTrack, enqueueTracks, playFromLibraryCover } from "../../actions/playback";
 import { albumIdsFor } from "../../domain/albumMatch";
-import { getFormat, getTrackIssues } from "../../domain/libraryView";
+import { describeReadError, getFormat, getTrackIssues } from "../../domain/libraryView";
 import { useFavoritesStore } from "../../store/favoritesStore";
 import { useTrackTechnicalInfo } from "../../hooks/useTrackTechnicalInfo";
 import { useVisibleTracks } from "../../hooks/useVisibleTracks";
@@ -118,17 +118,21 @@ function SingleTrack({ track, issues, visibleIds }: { track: Track; issues: stri
                 <Badge key={issue} tone="warn">{issue}</Badge>
               ))}
             </div>
-            <Button
-              variant="primary"
-              size="sm"
-              block
-              onClick={() => {
-                searchOnlineForTrack(track);
-                setActiveScreen("tagging");
-              }}
-            >
-              Fix with online match
-            </Button>
+            {track.readError ? (
+              <p className="lib-issues__why">{describeReadError(track)}</p>
+            ) : (
+              <Button
+                variant="primary"
+                size="sm"
+                block
+                onClick={() => {
+                  searchOnlineForTrack(track);
+                  setActiveScreen("tagging");
+                }}
+              >
+                Fix with online match
+              </Button>
+            )}
           </div>
         ) : null}
 

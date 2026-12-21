@@ -1,4 +1,5 @@
 import { adapter } from "../api";
+import { SCAN_STARTING } from "../domain/scanProgress";
 import { useLibraryStore } from "../store/libraryStore";
 import { useNavidromeStore } from "../store/navidromeStore";
 import { usePlayerStore } from "../store/playerStore";
@@ -58,10 +59,18 @@ export function applyLoadedLibrary(folderPath: string, tracks: Track[], preferre
 export async function scanLibraryWithPicker(): Promise<void> {
   const library = useLibraryStore.getState();
   const editor = useTagEditorStore.getState();
+  if (library.scanProgress) {
+    return;
+  }
   cancelOnlineSearch();
-  library.setIsLoadingScan(true);
   try {
-    const result = await adapter.selectFolderAndScan();
+    const path = await adapter.pickFolder();
+    if (!path) {
+      return;
+    }
+    library.setIsLoadingScan(true);
+    library.setScanProgress(SCAN_STARTING);
+    const result = await adapter.scanFolder(path);
     if (!result.folderPath) {
       return;
     }
@@ -75,6 +84,7 @@ export async function scanLibraryWithPicker(): Promise<void> {
     editor.setSearchStatus(`Scan error: ${formatError(error)}`);
   } finally {
     library.setIsLoadingScan(false);
+    library.setScanProgress(null);
   }
 }
 

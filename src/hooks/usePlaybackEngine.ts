@@ -3,6 +3,7 @@ import { ensureAudioGraphReady } from "../actions/playback";
 import { selectTrack } from "../actions/library";
 import { adapter } from "../api";
 import { audioRef } from "../audio/audioRef";
+import { releaseAudioSource } from "../audio/audioSource";
 import { areTrackIdListsEqual, buildPlaylistQueueOrder, shuffleTrackIds } from "../domain/playlist";
 import { useEqualizerStore } from "../store/equalizerStore";
 import { useLibraryStore } from "../store/libraryStore";
@@ -198,6 +199,7 @@ export function usePlaybackEngine(): void {
       try {
         const src = await adapter.getAudioSource(playbackTrack);
         if (cancelled) {
+          releaseAudioSource(src);
           return;
         }
         state.setAudioSrc(src);
@@ -209,7 +211,7 @@ export function usePlaybackEngine(): void {
         }
         state.setAudioSrc("");
         state.setAudioTrackId("");
-        state.setAudioError("Playback unavailable for this track.");
+        state.setAudioError(playbackTrack.readError ? "This file can't be opened: select it in the Library to see why." : "Playback unavailable for this track.");
         state.setShouldAutoplay(false);
       }
     })();
@@ -218,6 +220,9 @@ export function usePlaybackEngine(): void {
       cancelled = true;
     };
   }, [playbackTrack?.path, playbackTrackId]);
+
+  // Free the previous source once the <audio> element has moved on to the next one.
+  useEffect(() => () => releaseAudioSource(audioSrc), [audioSrc]);
 
   // Autoplay once the source of the wanted track is ready.
   useEffect(() => {
